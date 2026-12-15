@@ -1,0 +1,121 @@
+-- Snowflake Performance Tuning
+-- Step 3: Query Optimization
+
+USE DATABASE PERFORMANCE_DB;
+USE SCHEMA PUBLIC;
+USE WAREHOUSE PERFORMANCE_WH;
+
+-- Disable persisted result caching for testing
+ALTER SESSION SET USE_CACHED_RESULT = FALSE;
+
+
+-- 1. Column Pruning
+
+-- Baseline query
+SELECT *
+FROM SALES;
+
+-- Optimized query
+SELECT ORDER_ID, AMOUNT
+FROM SALES;
+
+
+-- 2. Micro-partition Organization
+
+-- Analyze original table clustering
+SELECT SYSTEM$CLUSTERING_INFORMATION(
+    'SALES', '(ORDER_DATE)'
+);
+
+-- Create a transient table for comparison
+CREATE TRANSIENT TABLE SALES_SORTED LIKE SALES;
+
+-- Quarter 1
+INSERT INTO SALES_SORTED
+SELECT * FROM SALES
+WHERE ORDER_DATE >= '2026-01-01'
+AND ORDER_DATE < '2026-04-01';
+
+-- Quarter 2
+INSERT INTO SALES_SORTED
+SELECT * FROM SALES
+WHERE ORDER_DATE >= '2026-04-01'
+AND ORDER_DATE < '2026-07-01';
+
+-- Quarter 3
+INSERT INTO SALES_SORTED
+SELECT * FROM SALES
+WHERE ORDER_DATE >= '2026-07-01'
+AND ORDER_DATE < '2026-10-01';
+
+-- Quarter 4
+INSERT INTO SALES_SORTED
+SELECT * FROM SALES
+WHERE ORDER_DATE >= '2026-10-01'
+AND ORDER_DATE < '2027-01-01';
+
+-- Analyze clustering after data organization
+SELECT SYSTEM$CLUSTERING_INFORMATION(
+    'SALES_SORTED', '(ORDER_DATE)'
+);
+
+-- Verify record count
+SELECT COUNT(*) FROM SALES_SORTED;
+
+
+-- 3. Micro-partition Pruning
+
+-- Original table
+SELECT ORDER_ID, AMOUNT
+FROM SALES
+WHERE ORDER_DATE >= '2026-04-01'
+AND ORDER_DATE < '2026-07-01';
+
+-- Organized table
+SELECT ORDER_ID, AMOUNT
+FROM SALES_SORTED
+WHERE ORDER_DATE >= '2026-04-01'
+AND ORDER_DATE < '2026-07-01';
+
+
+-- 4. Predicate Optimization
+
+-- Function-based filtering
+SELECT ORDER_ID, AMOUNT
+FROM SALES_SORTED
+WHERE YEAR(ORDER_DATE) = 2026
+AND QUARTER(ORDER_DATE) = 2;
+
+-- Range-based filtering
+SELECT ORDER_ID, AMOUNT
+FROM SALES_SORTED
+WHERE ORDER_DATE >= '2026-04-01'
+AND ORDER_DATE < '2026-07-01';
+
+
+-- 5. Sorting and Deduplication Overhead
+
+-- Query with additional operations
+SELECT DISTINCT ORDER_ID, AMOUNT
+FROM SALES
+ORDER BY ORDER_ID;
+
+-- Query without unnecessary operations
+SELECT ORDER_ID, AMOUNT
+FROM SALES;
+
+
+-- 6. Join Optimization
+
+-- Cross join: Cartesian product
+SELECT COUNT(*)
+FROM SALES S
+CROSS JOIN CUSTOMERS C
+WHERE S.ORDER_ID <= 1000;
+
+-- Inner join: Matching customer records
+SELECT COUNT(*)
+FROM SALES S
+INNER JOIN CUSTOMERS C
+    ON S.CUSTOMER_ID = C.CUSTOMER_ID
+WHERE S.ORDER_ID <= 1000;

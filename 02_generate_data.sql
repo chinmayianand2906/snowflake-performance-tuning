@@ -1,0 +1,92 @@
+-- Snowflake Performance Tuning
+-- Step 2: Generate Synthetic Data
+
+USE DATABASE PERFORMANCE_DB;
+USE SCHEMA PUBLIC;
+USE WAREHOUSE PERFORMANCE_WH;
+
+-- Generate 100 customers
+INSERT INTO CUSTOMERS
+SELECT
+    ID,
+    'Customer_' || ID,
+    CASE MOD(ID, 4)
+        WHEN 0 THEN 'Hyderabad'
+        WHEN 1 THEN 'Chennai'
+        WHEN 2 THEN 'Bangalore'
+        ELSE 'Mumbai'
+    END
+FROM (
+    SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS ID
+    FROM TABLE(GENERATOR(ROWCOUNT => 100))
+);
+
+-- Generate 20 products
+INSERT INTO PRODUCTS
+SELECT
+    ID,
+    'Product_' || ID,
+    CASE MOD(ID, 4)
+        WHEN 0 THEN 'Electronics'
+        WHEN 1 THEN 'Clothing'
+        WHEN 2 THEN 'Groceries'
+        ELSE 'Furniture'
+    END
+FROM (
+    SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS ID
+    FROM TABLE(GENERATOR(ROWCOUNT => 20))
+);
+
+-- Generate initial 1,000 sales records
+INSERT INTO SALES
+SELECT
+    ID,
+    UNIFORM(1, 100, RANDOM()),
+    UNIFORM(1, 20, RANDOM()),
+    CASE MOD(ID, 4)
+        WHEN 0 THEN 'SOUTH'
+        WHEN 1 THEN 'NORTH'
+        WHEN 2 THEN 'EAST'
+        ELSE 'WEST'
+    END,
+    DATEADD(DAY, UNIFORM(0, 364, RANDOM()), '2026-01-01'::DATE),
+    UNIFORM(1, 10, RANDOM()),
+    UNIFORM(100, 10000, RANDOM())
+FROM (
+    SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS ID
+    FROM TABLE(GENERATOR(ROWCOUNT => 1000))
+);
+
+-- Generate additional 999,000 sales records
+INSERT INTO SALES
+SELECT
+    ID + 1000,
+    UNIFORM(1, 100, RANDOM()),
+    UNIFORM(1, 20, RANDOM()),
+    CASE MOD(ID, 4)
+        WHEN 0 THEN 'SOUTH'
+        WHEN 1 THEN 'NORTH'
+        WHEN 2 THEN 'EAST'
+        ELSE 'WEST'
+    END,
+    DATEADD(DAY, UNIFORM(0, 364, RANDOM()), '2026-01-01'::DATE),
+    UNIFORM(1, 10, RANDOM()),
+    UNIFORM(100, 10000, RANDOM())
+FROM (
+    SELECT ROW_NUMBER() OVER (ORDER BY SEQ4()) AS ID
+    FROM TABLE(GENERATOR(ROWCOUNT => 999000))
+);
+
+-- Verify record counts
+SELECT 'SALES' AS TABLE_NAME, COUNT(*) AS TOTAL_ROWS
+FROM SALES
+
+UNION ALL
+
+SELECT 'CUSTOMERS', COUNT(*)
+FROM CUSTOMERS
+
+UNION ALL
+
+SELECT 'PRODUCTS', COUNT(*)
+FROM PRODUCTS;

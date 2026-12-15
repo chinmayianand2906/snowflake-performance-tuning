@@ -1,0 +1,16 @@
+# Environment variables and credentials
+.env
+.env.*
+*.pem
+*.key
+
+# VS Code settings
+.vscode/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.log
